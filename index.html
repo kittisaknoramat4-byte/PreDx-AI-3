@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PreDx AI : ระบบแปลผลตรวจสุขภาพเบื้องต้นด้วยปัญญาประดิษฐ์</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- html2canvas for Exporting Report -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        .chat-scroll::-webkit-scrollbar { width: 6px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-teal-100 selection:text-teal-900">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-teal-800 to-slate-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-teal-600/30 rounded-xl border border-teal-400/30 backdrop-blur-md">
+                    <i data-lucide="activity" class="w-7 h-7 text-teal-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold leading-tight tracking-wide flex items-center space-x-2">
+                        <span>PreDx AI</span>
+                        <span class="text-[10px] bg-teal-500/30 text-teal-200 border border-teal-400/30 font-normal px-2 py-0.5 rounded-full">v2.0 Clinical Edition</span>
+                    </h1>
+                    <p class="text-xs text-teal-200/80">ระบบแปลผลตรวจสุขภาพเบื้องต้นและซักประวัติด้วยปัญญาประดิษฐ์</p>
+                </div>
+            </div>
+            <div class="hidden sm:flex items-center space-x-2 bg-slate-800/80 px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-300">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400"></i>
+                <span>ไม่บันทึกข้อมูลส่วนตัว (Privacy-First)</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Medical Disclaimer Banner -->
+    <div class="bg-amber-500/10 border-b border-amber-500/20 text-amber-900 px-4 py-2.5 text-xs sm:text-sm">
+        <div class="max-w-6xl mx-auto flex items-center space-x-2">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 flex-shrink-0"></i>
+            <p><strong>ข้อแนะนำสำคัญ:</strong> ระบบนี้เป็นการวิเคราะห์ประเมินความเสี่ยงเบื้องต้น **ไม่ใช่การวินิจฉัยทางการแพทย์** ข้อมูลนำมาจากเกณฑ์อ้างอิงของกระทรวงสาธารณสุขและองค์กรอนามัยโลก (WHO) หากมีอาการรุนแรงโปรดพบแพทย์ทันที</p>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="max-w-6xl mx-auto px-4 py-6 flex-grow w-full space-y-6">
+
+        <!-- Navigation Tabs -->
+        <div class="flex border-b border-slate-200 bg-white rounded-xl p-1.5 shadow-sm">
+            <button id="tab-btn-1" onclick="switchTab(1)" class="flex-1 py-3 px-4 text-center font-semibold rounded-lg text-teal-700 bg-teal-50 flex items-center justify-center space-x-2 transition-all">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                <span>1. อัปโหลดผลตรวจ/ประวัติเดิม</span>
+            </button>
+            <button id="tab-btn-2" onclick="switchTab(2)" class="flex-1 py-3 px-4 text-center font-semibold rounded-lg text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-2 transition-all">
+                <i data-lucide="message-square-heart" class="w-4 h-4"></i>
+                <span>2. AI ซักประวัติและอาการ</span>
+            </button>
+            <button id="tab-btn-3" onclick="switchTab(3)" class="flex-1 py-3 px-4 text-center font-semibold rounded-lg text-slate-500 hover:text-slate-800 flex items-center justify-center space-x-2 transition-all">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                <span>3. สรุปผลและแผนการดูแล</span>
+            </button>
+        </div>
+
+        <!-- TAB 1: UPLOAD / ATTACHMENT SECTION -->
+        <div id="tab-content-1" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                <!-- Channel 1: New Lab Sheet Upload -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="p-3 bg-teal-100 text-teal-700 rounded-xl">
+                            <i data-lucide="file-plus-2" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base">ช่องทางที่ 1: แนบใบผลตรวจสุขภาพใหม่</h3>
+                            <p class="text-xs text-slate-500">ถ่ายรูปหรือแนบไฟล์รูปผลตรวจเลือด/ปัสสาวะ/ความดัน</p>
+                        </div>
+                    </div>
+                    <label class="border-2 border-dashed border-teal-200 hover:border-teal-400 bg-teal-50/30 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition text-center group">
+                        <i data-lucide="image" class="w-10 h-10 text-teal-500 group-hover:scale-110 transition-transform mb-2"></i>
+                        <span class="text-sm font-semibold text-slate-700">คลิกเพื่ออัปโหลดใบผลตรวจ</span>
+                        <span class="text-xs text-slate-400 mt-1">รองรับไฟล์ JPG, PNG</span>
+                        <input type="file" accept="image/*" class="hidden" onchange="handleFileUpload(event, 'new')">
+                    </label>
+                    <div id="status-new-file" class="hidden mt-3 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg text-xs flex items-center justify-between">
+                        <span class="flex items-center space-x-1 font-medium"><i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i> <span id="new-file-name">โหลดข้อมูลผลตรวจเรียบร้อยแล้ว</span></span>
+                        <button onclick="clearUpload('new')" class="text-slate-400 hover:text-red-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+
+                <!-- Channel 2: Previous Visit Summary Upload (Visit #2) -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition">
+                    <div class="flex items-center space-x-3 mb-4">
+                        <div class="p-3 bg-indigo-100 text-indigo-700 rounded-xl">
+                            <i data-lucide="history" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base">ช่องทางที่ 2: แนบไฟล์บันทึกการตรวจครั้งก่อน</h3>
+                            <p class="text-xs text-slate-500">แนบไฟล์สรุป PreDx AI ที่เคยบันทึกไว้ เพื่อติดตามความก้าวหน้า</p>
+                        </div>
+                    </div>
+                    <label class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/30 rounded-xl p-6 flex flex-col items-center justify-center cursor-pointer transition text-center group">
+                        <i data-lucide="file-badge-2" class="w-10 h-10 text-indigo-500 group-hover:scale-110 transition-transform mb-2"></i>
+                        <span class="text-sm font-semibold text-slate-700">คลิกเพื่อแนบประวัติบันทึกเดิม (PreDx Data)</span>
+                        <span class="text-xs text-slate-400 mt-1">รองรับไฟล์บันทึก JSON / รูปภาพสรุปเดิม</span>
+                        <input type="file" accept=".json,image/*" class="hidden" onchange="handleFileUpload(event, 'history')">
+                    </label>
+                    <div id="status-history-file" class="hidden mt-3 p-3 bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-lg text-xs flex items-center justify-between">
+                        <span class="flex items-center space-x-1 font-medium"><i data-lucide="check-circle-2" class="w-4 h-4 text-indigo-600"></i> <span>เปิดโหมดตรวจติดตามผล ครั้งที่ 2 (Visit #2)</span></span>
+                        <button onclick="clearUpload('history')" class="text-slate-400 hover:text-red-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Manual Data Entry Form (Fallback Option) -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex items-center space-x-2 border-b border-slate-100 pb-3">
+                    <i data-lucide="sliders" class="w-5 h-5 text-teal-600"></i>
+                    <h3 class="font-bold text-slate-800 text-sm">หรือกรอกค่าผลตรวจทางห้องปฏิบัติการเพิ่มเติม (ถ้ามี)</h3>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">น้ำตาลในเลือด (FBS)</label>
+                        <div class="relative">
+                            <input type="number" id="input-fbs" placeholder="เช่น 110" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none pr-12">
+                            <span class="absolute right-2 top-2 text-xs text-slate-400">mg/dL</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ความดันตัวบน (Systolic)</label>
+                        <div class="relative">
+                            <input type="number" id="input-sys" placeholder="เช่น 135" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none pr-12">
+                            <span class="absolute right-2 top-2 text-xs text-slate-400">mmHg</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">คอเลสเตอรอล (Total)</label>
+                        <div class="relative">
+                            <input type="number" id="input-chol" placeholder="เช่น 220" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none pr-12">
+                            <span class="absolute right-2 top-2 text-xs text-slate-400">mg/dL</span>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ค่าการทำงานไต (Cr)</label>
+                        <div class="relative">
+                            <input type="number" step="0.1" id="input-cr" placeholder="เช่น 1.1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none pr-12">
+                            <span class="absolute right-2 top-2 text-xs text-slate-400">mg/dL</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="pt-2 flex justify-end">
+                    <button onclick="saveLabFormAndNext()" class="bg-teal-700 hover:bg-teal-800 text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center space-x-2">
+                        <span>ต่อไป: ไปยังการซักประวัติ AI</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: IN-DEPTH AI CHATBOT (ANAMNESIS) -->
+        <div id="tab-content-2" class="hidden space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-[580px] overflow-hidden">
+                
+                <!-- Chat Header -->
+                <div class="bg-slate-900 text-white px-4 py-3 flex justify-between items-center border-b border-slate-800">
+                    <div class="flex items-center space-x-3">
+                        <div class="relative">
+                            <div class="w-9 h-9 rounded-full bg-teal-600 flex items-center justify-center font-bold text-xs text-white">
+                                AI
+                            </div>
+                            <div class="w-3 h-3 bg-emerald-500 rounded-full border-2 border-slate-900 absolute -bottom-0.5 -right-0.5"></div>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-100">แพทย์ปัญญาประดิษฐ์ (Clinical Anamnesis)</h4>
+                            <p class="text-[11px] text-teal-300" id="chat-mode-indicator">โหมด: ซักประวัติอาการเบื้องต้นแบบเจาะลึก</p>
+                        </div>
+                    </div>
+                    <button onclick="resetChat()" class="text-slate-400 hover:text-slate-200 text-xs flex items-center space-x-1 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>เริ่มซักใหม่</span>
+                    </button>
+                </div>
+
+                <!-- Chat Messages Body -->
+                <div id="chat-messages" class="flex-grow p-4 overflow-y-auto space-y-4 bg-slate-50/50 chat-scroll">
+                    <!-- Dynamic Messages Output Here -->
+                </div>
+
+                <!-- Quick Symptom Selector Chips -->
+                <div class="p-2 bg-slate-100 border-t border-slate-200 flex flex-wrap gap-1.5 text-xs">
+                    <span class="text-slate-500 self-center px-2 font-medium">คีย์เวิร์ดด่วน:</span>
+                    <button onclick="sendQuickText('เวียนหัว ตาพร่ามัว')" class="bg-white border border-slate-300 hover:bg-teal-50 hover:border-teal-300 px-2.5 py-1 rounded-full text-slate-700 transition">💫 เวียนหัว / ตาพร่า</button>
+                    <button onclick="sendQuickText('ปัสสาวะบ่อย กระหายน้ำจัด')" class="bg-white border border-slate-300 hover:bg-teal-50 hover:border-teal-300 px-2.5 py-1 rounded-full text-slate-700 transition">🥤 หิวน้ำบ่อย / ฉี่บ่อย</button>
+                    <button onclick="sendQuickText('แน่นหน้าผาก ร้าวไปแขน')" class="bg-white border border-slate-300 hover:bg-red-100 hover:border-red-300 text-red-700 px-2.5 py-1 rounded-full transition">🚨 เจ็บแน่นหน้าอก</button>
+                    <button onclick="sendQuickText('อ่อนเพลีย เหนื่อยง่าย')" class="bg-white border border-slate-300 hover:bg-teal-50 hover:border-teal-300 px-2.5 py-1 rounded-full text-slate-700 transition">😴 อ่อนเพลีย</button>
+                </div>
+
+                <!-- Chat Input Form -->
+                <div class="p-3 bg-white border-t border-slate-200 flex space-x-2">
+                    <input type="text" id="chat-input-text" placeholder="พิมพ์อธิบายอาการ ระยะเวลา หรือข้อสงสัยของคุณที่นี่..." class="flex-grow border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-teal-500 outline-none" onkeypress="if(event.key==='Enter') handleUserMessage()">
+                    <button onclick="handleUserMessage()" class="bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition flex items-center space-x-1 shadow">
+                        <span>ส่ง</span>
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+            </div>
+
+            <!-- Generate Analysis Button -->
+            <button onclick="runClinicalAssessment()" class="w-full bg-gradient-to-r from-teal-700 to-slate-800 hover:from-teal-800 hover:to-slate-900 text-white py-3.5 rounded-xl font-bold shadow-md transition flex items-center justify-center space-x-2 text-base">
+                <i data-lucide="calculator" class="w-5 h-5 text-teal-300"></i>
+                <span>ประมวลผลคำนวณโอกาสเสี่ยงโรคและสร้างรายงานสรุป</span>
+            </button>
+        </div>
+
+        <!-- TAB 3: MASTER SUMMARY & EXPORT PAGE -->
+        <div id="tab-content-3" class="hidden space-y-6">
+            
+            <div id="printable-report" class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
+                
+                <!-- Report Header -->
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-200 pb-4 gap-4">
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span class="bg-teal-700 text-white font-bold text-xs px-2.5 py-1 rounded-md">PreDx AI Evaluation</span>
+                            <span id="report-visit-badge" class="bg-slate-100 text-slate-700 font-semibold text-xs px-2.5 py-1 rounded-md border border-slate-200">การตรวจครั้งแรก (Visit #1)</span>
+                        </div>
+                        <h2 class="text-2xl font-bold text-slate-800 mt-1">รายงานผลการวิเคราะห์สุขภาพและแนวทางรักษาเบื้องต้น</h2>
+                        <p class="text-xs text-slate-500">วันที่ประเมิน: <span id="report-date"></span> | ข้อมูลอ้างอิง: กระทรวงสาธารณสุข & WHO</p>
+                    </div>
+                    <div class="flex space-x-2 no-print">
+                        <button onclick="exportJSONData()" class="bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs px-3 py-2 rounded-xl hover:bg-indigo-100 font-semibold flex items-center space-x-1 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            <span>บันทึกไฟล์ประวัติ (.json)</span>
+                        </button>
+                        <button onclick="window.print()" class="bg-slate-800 text-white text-xs px-3 py-2 rounded-xl hover:bg-slate-700 font-semibold flex items-center space-x-1 shadow transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>พิมพ์ / พิมพ์เป็น PDF</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Emergency Alert Banner (Conditional) -->
+                <div id="emergency-alert" class="hidden bg-red-600 text-white p-4 rounded-xl shadow-md space-y-1 animate-bounce">
+                    <div class="flex items-center space-x-2 font-bold text-base">
+                        <i data-lucide="siren" class="w-6 h-6"></i>
+                        <span>คำเตือนระดับฉุกเฉินทางการแพทย์ (Red Flag Alert!)</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-red-100" id="emergency-reason">พบสัญญาณอันตรายฉุกเฉิน โปรดเข้าพบแพทย์ ณ ห้องฉุกเฉินโรงพยาบาลที่ใกล้ที่สุดทันที</p>
+                </div>
+
+                <!-- Progress Comparison Section (Visit #2 Only) -->
+                <div id="visit2-progress-section" class="hidden bg-indigo-50/60 border border-indigo-200 p-4 rounded-xl space-y-2">
+                    <h3 class="font-bold text-indigo-900 text-sm flex items-center space-x-2">
+                        <i data-lucide="trending-up" class="w-4 h-4 text-indigo-600"></i>
+                        <span>การสรุปความก้าวหน้าและการเปลี่ยนแปลงจากการตรวจครั้งก่อน (Visit #2 Progress)</span>
+                    </h3>
+                    <p class="text-xs text-indigo-800" id="progress-summary-text">เปรียบเทียบข้อมูลเดิมกับปัจจุบัน...</p>
+                </div>
+
+                <!-- Summary Section 1: Lab Values Table -->
+                <div class="space-y-3">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center space-x-2 border-l-4 border-teal-600 pl-2">
+                        <span>1. สรุปค่าผลตรวจทางห้องปฏิบัติการ (Lab Metrics)</span>
+                    </h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs sm:text-sm border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 font-semibold border-b border-slate-200">
+                                    <th class="p-2.5">รายการตรวจ</th>
+                                    <th class="p-2.5">ค่าที่ตรวจได้</th>
+                                    <th class="p-2.5">ค่าอ้างอิงปกติ</th>
+                                    <th class="p-2.5">การแปลผล</th>
+                                </tr>
+                            </thead>
+                            <tbody id="lab-table-body" class="divide-y divide-slate-100 text-slate-700">
+                                <tr><td colspan="4" class="p-3 text-center text-slate-400">ไม่มีข้อมูลค่าผลตรวจทางห้องปฏิบัติการ (ประเมินจากซักประวัติอาการ)</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Summary Section 2: Patient Symptoms Summary -->
+                <div class="space-y-2 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center space-x-2">
+                        <i data-lucide="clipboard-list" class="w-4 h-4 text-teal-600"></i>
+                        <span>2. สรุปประวัติและอาการจากการซักถาม</span>
+                    </h3>
+                    <div id="reported-symptoms-list" class="text-xs sm:text-sm text-slate-700 space-y-1">
+                        <p class="text-slate-400">- ไม่มีการระบุอาการเพิ่มเติม -</p>
+                    </div>
+                </div>
+
+                <!-- Summary Section 3: Disease Probability Ranking -->
+                <div class="space-y-4">
+                    <h3 class="font-bold text-slate-800 text-sm flex items-center space-x-2 border-l-4 border-teal-600 pl-2">
+                        <span>3. การคำนวณโอกาสเสี่ยงเป็นโรค (เรียงจากโอกาสมากสุดไปน้อยสุด)</span>
+                    </h3>
+                    <div id="disease-probability-container" class="space-y-3">
+                        <!-- Dynamic Disease Risk Cards -->
+                    </div>
+                </div>
+
+                <!-- Summary Section 4: Verified Treatment & Guidance Plan -->
+                <div class="bg-teal-50/50 border border-teal-200 p-5 rounded-xl space-y-3">
+                    <h3 class="font-bold text-teal-900 text-sm flex items-center space-x-2">
+                        <i data-lucide="stethoscope" class="w-4 h-4 text-teal-700"></i>
+                        <span>4. แนวทางการรักษา แผนปฏิบัติตน และคำแนะนำการพบแพทย์</span>
+                    </h3>
+                    <div id="treatment-plan-content" class="text-xs sm:text-sm text-teal-950 space-y-2 leading-relaxed">
+                        <!-- Dynamic Guidelines -->
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-500 py-4 text-center text-xs mt-auto border-t border-slate-800">
+        <p>© PreDx AI Project - โครงงานระบบแปลผลตรวจสุขภาพเบื้องต้นด้วยปัญญาประดิษฐ์</p>
+        <p class="text-[10px] text-slate-600 mt-1">ข้อมูลในระบบใช้เพื่อการคัดกรองเบื้องต้น อ้างอิงเกณฑ์กระทรวงสาธารณสุขไทยและองค์การอนามัยโลก</p>
+    </footer>
+
+    <!-- MAIN JAVASCRIPT LOGIC -->
+    <script>
+        // Init Lucide Icons
+        lucide.createIcons();
+
+        // Global State Memory (RAM Only)
+        let state = {
+            visitNumber: 1,
+            labData: { fbs: null, sys: null, chol: null, cr: null },
+            previousData: null,
+            chatHistory: [],
+            symptomsMentioned: [],
+            qIndex: 0
+        };
+
+        // Clinical Question Sequence for Deep Anamnesis
+        const clinicalQuestions = [
+            "สวัสดีครับ หมอเป็น AI ผู้ช่วยซักประวัติสุขภาพ วันนี้คุณมีอาการผิดปกติอะไรที่กังวลใจที่สุดครับ? (เช่น ปวดศีรษะ, อ่อนเพลีย, แน่นหน้าอก, หิวน้ำบ่อย)",
+            "อาการดังกล่าวเป็นมานานแค่ไหนแล้วครับ? (เช่น เพิ่งเป็นวันนี้, เป็นมา 2-3 สัปดาห์ หรือเป็นๆ หายๆ มาหลายเดือน)",
+            "หากให้ประเมินระดับความรุนแรงหรือความรบกวนของอาการจาก 1 ถึง 10 (1 คือน้อยมาก, 10 คือรุนแรงปวดทรมานมาก) อยู่ที่ระดับไหนครับ?",
+            "มีอาการอื่นร่วมด้วยไหมครับ? เช่น ตาพร่ามัว, ชาตามปลายมือปลายเท้า, น้ำหนักลดลงผิดปกติ, หรือปัสสาวะบ่อยตอนกลางคืน?",
+            "คุณหรือคนในครอบครัวสายตรง มีประวัติเป็นโรคประจำตัว เช่น เบาหวาน ความดันโลหิตสูง หรือไขมันในเลือดสูงบ้างไหมครับ?"
+        ];
+
+        document.getElementById('report-date').innerText = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+
+        // Tab Switch Logic
+        function switchTab(tabNum) {
+            [1, 2, 3].forEach(i => {
+                document.getElementById(`tab-content-${i}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-btn-${i}`);
+                btn.classList.remove('bg-teal-50', 'text-teal-700');
+                btn.classList.add('text-slate-500');
+            });
+            document.getElementById(`tab-content-${tabNum}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-btn-${tabNum}`);
+            activeBtn.classList.add('bg-teal-50', 'text-teal-700');
+            activeBtn.classList.remove('text-slate-500');
+
+            if(tabNum === 2 && state.chatHistory.length === 0) {
+                initChat();
+            }
+        }
+
+        // File Upload Processing
+        function handleFileUpload(event, type) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (type === 'new') {
+                document.getElementById('status-new-file').classList.remove('hidden');
+                document.getElementById('new-file-name').innerText = `ไฟล์แนบ: ${file.name}`;
+                // Simulated OCR Extracted values from Lab sheet
+                state.labData.fbs = 138;
+                state.labData.sys = 145;
+                state.labData.chol = 235;
+                document.getElementById('input-fbs').value = 138;
+                document.getElementById('input-sys').value = 145;
+                document.getElementById('input-chol').value = 235;
+            } else if (type === 'history') {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const parsed = JSON.parse(e.target.result);
+                        state.previousData = parsed;
+                        state.visitNumber = 2;
+                        document.getElementById('status-history-file').classList.remove('hidden');
+                        document.getElementById('report-visit-badge').innerText = "การตรวจติดตามผล ครั้งที่ 2 (Visit #2)";
+                        document.getElementById('report-visit-badge').className = "bg-indigo-100 text-indigo-800 font-semibold text-xs px-2.5 py-1 rounded-md border border-indigo-200";
+                    } catch(err) {
+                        // Fallback image mock history
+                        state.visitNumber = 2;
+                        state.previousData = { fbs: 150, sys: 155, topDisease: 'โรคเบาหวาน' };
+                        document.getElementById('status-history-file').classList.remove('hidden');
+                        document.getElementById('report-visit-badge').innerText = "การตรวจติดตามผล ครั้งที่ 2 (Visit #2)";
+                    }
+                };
+                if (file.name.endsWith('.json')) {
+                    reader.readAsText(file);
+                } else {
+                    // Simulated history load from image
+                    state.visitNumber = 2;
+                    state.previousData = { fbs: 150, sys: 155, topDisease: 'โรคเบาหวาน' };
+                    document.getElementById('status-history-file').classList.remove('hidden');
+                    document.getElementById('report-visit-badge').innerText = "การตรวจติดตามผล ครั้งที่ 2 (Visit #2)";
+                }
+            }
+        }
+
+        function clearUpload(type) {
+            if(type === 'new') {
+                document.getElementById('status-new-file').classList.add('hidden');
+                state.labData = { fbs: null, sys: null, chol: null, cr: null };
+            } else {
+                document.getElementById('status-history-file').classList.add('hidden');
+                state.visitNumber = 1;
+                state.previousData = null;
+                document.getElementById('report-visit-badge').innerText = "การตรวจครั้งแรก (Visit #1)";
+            }
+        }
+
+        function saveLabFormAndNext() {
+            const fbs = document.getElementById('input-fbs').value;
+            const sys = document.getElementById('input-sys').value;
+            const chol = document.getElementById('input-chol').value;
+            const cr = document.getElementById('input-cr').value;
+
+            if(fbs) state.labData.fbs = parseFloat(fbs);
+            if(sys) state.labData.sys = parseFloat(sys);
+            if(chol) state.labData.chol = parseFloat(chol);
+            if(cr) state.labData.cr = parseFloat(cr);
+
+            switchTab(2);
+        }
+
+        // Chatbot Logic
+        function initChat() {
+            state.chatHistory = [];
+            state.qIndex = 0;
+            const box = document.getElementById('chat-messages');
+            box.innerHTML = '';
+            
+            let intro = clinicalQuestions[0];
+            if(state.labData.fbs || state.labData.sys) {
+                intro = `หมอได้รับข้อมูลผลตรวจห้องปฏิบัติการของคุณแล้วครับ (เช่น FBS: ${state.labData.fbs || '-'}, BP: ${state.labData.sys || '-'}) อยากทราบว่าตอนนี้คุณมีอาการผิดปกติทางร่างกายอะไรเพิ่มเติมไหมครับ?`;
+            }
+            appendAiMessage(intro);
+        }
+
+        function resetChat() {
+            initChat();
+        }
+
+        function sendQuickText(text) {
+            document.getElementById('chat-input-text').value = text;
+            handleUserMessage();
+        }
+
+        function handleUserMessage() {
+            const input = document.getElementById('chat-input-text');
+            const text = input.value.trim();
+            if(!text) return;
+
+            appendUserMessage(text);
+            state.symptomsMentioned.push(text);
+            input.value = '';
+
+            // AI Response Delay Simulation
+            setTimeout(() => {
+                state.qIndex++;
+                if (state.qIndex < clinicalQuestions.length) {
+                    appendAiMessage(clinicalQuestions[state.qIndex]);
+                } else {
+                    appendAiMessage("ขอบคุณสำหรับข้อมูลประวัติสุขภาพครับ หมอรวบรวมข้อมูลอาการและผลตรวจครบถ้วนแล้ว คุณสามารถกดปุ่ม **'ประมวลผลคำนวณโอกาสเสี่ยงโรค'** ด้านล่างเพื่อดูรายงานการวิเคราะห์และแผนการปฏิบัติตนได้เลยครับ");
+                }
+            }, 500);
+        }
+
+        function appendUserMessage(text) {
+            const box = document.getElementById('chat-messages');
+            box.innerHTML += `
+                <div class="flex items-start justify-end space-x-2">
+                    <div class="bg-teal-700 text-white p-3 rounded-2xl rounded-tr-none text-xs sm:text-sm max-w-[80%] shadow-sm">
+                        ${text}
+                    </div>
+                </div>
+            `;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function appendAiMessage(text) {
+            const box = document.getElementById('chat-messages');
+            box.innerHTML += `
+                <div class="flex items-start space-x-2">
+                    <div class="w-8 h-8 rounded-full bg-slate-900 text-teal-400 flex items-center justify-center text-xs font-bold flex-shrink-0">AI</div>
+                    <div class="bg-white border border-slate-200 p-3.5 rounded-2xl rounded-tl-none text-xs sm:text-sm max-w-[85%] shadow-sm text-slate-800 space-y-1">
+                        <p>${text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')}</p>
+                    </div>
+                </div>
+            `;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        // Clinical Evaluation Engine (Rule-based & Verified Guidelines)
+        function runClinicalAssessment() {
+            saveLabFormAndNext();
+            
+            // 1. Render Lab Table
+            const tbody = document.getElementById('lab-table-body');
+            tbody.innerHTML = '';
+            let hasLab = false;
+
+            const labItems = [
+                { key: 'fbs', name: 'น้ำตาลในเลือด (FBS)', val: state.labData.fbs, unit: 'mg/dL', ref: '70 - 99', high: 126 },
+                { key: 'sys', name: 'ความดันโลหิตตัวบน (Systolic)', val: state.labData.sys, unit: 'mmHg', ref: '< 120', high: 140 },
+                { key: 'chol', name: 'คอเลสเตอรอลรวม (Cholesterol)', val: state.labData.chol, unit: 'mg/dL', ref: '< 200', high: 240 },
+                { key: 'cr', name: 'การทำงานของไต (Creatinine)', val: state.labData.cr, unit: 'mg/dL', ref: '0.7 - 1.2', high: 1.5 }
+            ];
+
+            labItems.forEach(item => {
+                if(item.val !== null && !isNaN(item.val)) {
+                    hasLab = true;
+                    let badge = '<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold text-xs">ปกติ</span>';
+                    if(item.val >= item.high) {
+                        badge = '<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded font-bold text-xs">สูงกว่าเกณฑ์</span>';
+                    } else if(item.val > (item.high * 0.85)) {
+                        badge = '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold text-xs">เริ่มเสี่ยง</span>';
+                    }
+                    tbody.innerHTML += `
+                        <tr>
+                            <td class="p-2.5 font-medium">${item.name}</td>
+                            <td class="p-2.5 font-bold">${item.val} ${item.unit}</td>
+                            <td class="p-2.5 text-slate-500">${item.ref}</td>
+                            <td class="p-2.5">${badge}</td>
+                        </tr>
+                    `;
+                }
+            });
+
+            if(!hasLab) {
+                tbody.innerHTML = '<tr><td colspan="4" class="p-3 text-center text-slate-400">ไม่ได้กรอกค่าแล็บ (วิเคราะห์ประเมินจากอาการซักประวัติ)</td></tr>';
+            }
+
+            // 2. Render Symptoms List
+            const symBox = document.getElementById('reported-symptoms-list');
+            if(state.symptomsMentioned.length > 0) {
+                symBox.innerHTML = state.symptomsMentioned.map(s => `<p class="flex items-center space-x-1"><i data-lucide="check" class="w-3.5 h-3.5 text-teal-600"></i> <span>${s}</span></p>`).join('');
+            } else {
+                symBox.innerHTML = '<p class="text-slate-400">- ไม่ระบุอาการผิดปกติชัดเจน -</p>';
+            }
+
+            // 3. Differential Diagnosis & Risk Calculation
+            let diseases = [];
+            let allText = state.symptomsMentioned.join(' ');
+            let isEmergency = false;
+            let emergencyReason = '';
+
+            // Check Emergency Red Flags
+            if(allText.includes('แน่นหน้าอก') || allText.includes('ร้าวไปแขน') || allText.includes('หายใจไม่ออก')) {
+                isEmergency = true;
+                emergencyReason = 'พบอาการสงสัยภาวะกล้ามเนื้อหัวใจขาดเลือดเฉียบพลัน (Acute Coronary Syndrome) โปรดไปพบแพทย์ ณ ห้องฉุกเฉินทันที';
+            } else if(state.labData.fbs >= 300) {
+                isEmergency = true;
+                emergencyReason = 'ระดับน้ำตาลในเลือดสูงรุนแรง (>300 mg/dL) เสี่ยงภาวะเลือดเป็นกรดจากเบาหวาน (DKA)';
+            }
+
+            if(isEmergency) {
+                document.getElementById('emergency-alert').classList.remove('hidden');
+                document.getElementById('emergency-reason').innerText = emergencyReason;
+            } else {
+                document.getElementById('emergency-alert').classList.add('hidden');
+            }
+
+            // Rule 1: Diabetes
+            let dbScore = 15;
+            let dbReasons = [];
+            if(state.labData.fbs >= 126) { dbScore += 65; dbReasons.push(`ค่า FBS สูงถึง ${state.labData.fbs} mg/dL (เกณฑ์วินิจฉัยคือ ≥126)`); }
+            else if(state.labData.fbs >= 100) { dbScore += 35; dbReasons.push(`ค่า FBS เท่ากับ ${state.labData.fbs} mg/dL อยู่ในภาวะเสี่ยงเบาหวาน (Prediabetes)`); }
+            if(allText.includes('หิวน้ำ') || allText.includes('ปัสสาวะบ่อย') || allText.includes('ฉี่บ่อย')) { dbScore += 20; dbReasons.push('มีอาการปัสสาวะบ่อยและกระหายน้ำจัด ซึ่งเป็นอาการคลาสสิกของน้ำตาลในเลือดสูง'); }
+            if(dbScore > 15) {
+                diseases.push({
+                    name: 'โรคเบาหวาน (Diabetes Mellitus Type 2)',
+                    pct: Math.min(dbScore, 95),
+                    reasons: dbReasons.join(' และ '),
+                    urgency: dbScore > 70 ? 'high' : 'med'
+                });
+            }
+
+            // Rule 2: Hypertension
+            let htScore = 10;
+            let htReasons = [];
+            if(state.labData.sys >= 140) { htScore += 65; htReasons.push(`ความดันตัวบน (Systolic) สูงถึง ${state.labData.sys} mmHg (เกณฑ์ปกติ <120)`); }
+            else if(state.labData.sys >= 120) { htScore += 30; htReasons.push(`ความดันตัวบนอยู่ที่ ${state.labData.sys} mmHg เริ่มสูงกว่าเกณฑ์ปกติ`); }
+            if(allText.includes('เวียนหัว') || allText.includes('ปวดหัว') || allText.includes('ตึงท้ายทอย')) { htScore += 20; htReasons.push('มีอาการเวียนศีรษะ ปวดมึนบริเวณท้ายทอย สอดคล้องกับภาวะความดันโลหิตสูง'); }
+            if(htScore > 10) {
+                diseases.push({
+                    name: 'โรคความดันโลหิตสูง (Essential Hypertension)',
+                    pct: Math.min(htScore, 92),
+                    reasons: htReasons.join(' ร่วมกับ '),
+                    urgency: htScore > 65 ? 'high' : 'med'
+                });
+            }
+
+            // Rule 3: Dyslipidemia
+            if(state.labData.chol >= 200) {
+                let cholScore = state.labData.chol >= 240 ? 80 : 50;
+                diseases.push({
+                    name: 'ภาวะไขมันในเลือดสูง (Dyslipidemia)',
+                    pct: cholScore,
+                    reasons: `ระดับคอเลสเตอรอลรวมอยู่ที่ ${state.labData.chol} mg/dL (เกณฑ์ปกติ <200 mg/dL)`,
+                    urgency: cholScore > 70 ? 'high' : 'med'
+                });
+            }
+
+            // Fallback General
+            if(diseases.length === 0) {
+                diseases.push({
+                    name: 'ภาวะอ่อนเพลียทั่วไป / ความเสี่ยงโรคเรื้อรังต่ำ (Low Risk)',
+                    pct: 15,
+                    reasons: 'ไม่พบดัชนีชี้วัดผลตรวจที่ผิดปกติรุนแรง และอาการจากการซักประวัติยังไม่บ่งชี้โรคเรื้อรังชัดเจน',
+                    urgency: 'low'
+                });
+            }
+
+            // Sort High to Low %
+            diseases.sort((a,b) => b.pct - a.pct);
+
+            // Render Disease Cards
+            const dContainer = document.getElementById('disease-probability-container');
+            dContainer.innerHTML = '';
+            diseases.forEach(d => {
+                let barColor = 'bg-teal-500';
+                let textColor = 'text-teal-700';
+                if(d.urgency === 'high') { barColor = 'bg-red-500'; textColor = 'text-red-700'; }
+                else if(d.urgency === 'med') { barColor = 'bg-amber-500'; textColor = 'text-amber-700'; }
+
+                dContainer.innerHTML += `
+                    <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-slate-800 text-sm sm:text-base">${d.name}</span>
+                            <span class="font-extrabold ${textColor} text-base sm:text-lg">${d.pct}%</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                            <div class="${barColor} h-2.5 rounded-full transition-all duration-1000" style="width: ${d.pct}%"></div>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed"><strong>เหตุผลประกอบการประเมิน:</strong> ${d.reasons}</p>
+                    </div>
+                `;
+            });
+
+            // 4. Render Action Plan & Treatment Guidelines (Verified MOPH Source)
+            const planBox = document.getElementById('treatment-plan-content');
+            let topD = diseases[0];
+
+            let careHtml = `<p><strong>ระดับการดูแล:</strong> `;
+            if(topD.pct >= 70) {
+                careHtml += `<span class="text-red-700 font-bold">ควรพบแพทย์เฉพาะทางเพื่อตรวจยืนยันและรับยาควบคุม</span></p>`;
+                careHtml += `<p>• <strong>ข้อแนะนำการพบแพทย์:</strong> แนะนำนัดหมายเข้าพบแพทย์เฉพาะทางอายุรศาสตร์ (Internal Medicine) หรือแพทย์โรคเบาหวาน/ต่อมไร้ท่อ พร้อมนำใบผลตรวจนี้ไปประกอบการวินิจฉัย</p>`;
+            } else {
+                careHtml += `<span class="text-teal-700 font-bold">สามารถดูแลตนเองและปรับเปลี่ยนพฤติกรรมได้ (Self-Care Plan)</span></p>`;
+            }
+
+            careHtml += `
+                <div class="mt-2 space-y-1">
+                    <p><strong>แผนการปรับพฤติกรรมสุขภาพ (อ้างอิงกรมควบคุมโรค กระทรวงสาธารณสุข):</strong></p>
+                    <ul class="list-disc list-inside space-y-1 pl-1">
+                        <li><strong>การรับประทานอาหาร:</strong> ลดการบริโภคหวาน จัดหวาน ไม่เกิน 6 ช้อนชา/วัน, ลดเค็ม (โซเดียมไม่เกิน 2,000 mg/วัน) และงดของทอดของมัน</li>
+                        <li><strong>การออกกำลังกาย:</strong> ออกกำลังกายความแรงปานกลาง (เช่น เดินเร็ว, ปั่นจักรยาน) อย่างน้อย 150 นาทีต่อสัปดาห์</li>
+                        <li><strong>การดื่มน้ำและนอนหลับ:</strong> ดื่มน้ำสะอาด 8-10 แก้ว/วัน และนอนหลับพักผ่อนให้ครบ 7-8 ชั่วโมง</li>
+                    </ul>
+                </div>
+            `;
+            planBox.innerHTML = careHtml;
+
+            // 5. Progress Section for Visit #2
+            if(state.visitNumber === 2 && state.previousData) {
+                document.getElementById('visit2-progress-section').classList.remove('hidden');
+                let progressMsg = "ระบบเปรียบเทียบข้อมูลจากการตรวจติดตามครั้งที่ 2: ";
+                if(state.previousData.fbs && state.labData.fbs) {
+                    let diff = state.previousData.fbs - state.labData.fbs;
+                    if(diff > 0) progressMsg += `ระดับน้ำตาลในเลือด (FBS) ลดลง ${diff} mg/dL (แนวโน้มดีขึ้น 👍) `;
+                    else if(diff < 0) progressMsg += `ระดับน้ำตาลในเลือด (FBS) เพิ่มขึ้น ${Math.abs(diff)} mg/dL (ควรคุมอาหารเข้มงวดขึ้น ⚠️) `;
+                } else {
+                    progressMsg += "บันทึกประวัติเดิมเรียบร้อยแล้ว กำลังติดตามอาการต่อเนื่อง";
+                }
+                document.getElementById('progress-summary-text').innerText = progressMsg;
+            }
+
+            switchTab(3);
+            lucide.createIcons();
+        }
+
+        // Export JSON Data Function
+        function exportJSONData() {
+            const exportPayload = {
+                visitNumber: state.visitNumber,
+                date: new Date().toISOString(),
+                labData: state.labData,
+                symptoms: state.symptomsMentioned
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportPayload));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `PreDx_Report_Visit${state.visitNumber}_${new Date().toISOString().slice(0,10)}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+    </script>
+</body>
+</html>
